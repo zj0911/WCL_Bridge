@@ -39,6 +39,9 @@ jobs:
             echo "FAIL: 缺少 dws/dws"
             exit 1
           fi
+          # git 检出可能丢失可执行位,这里显式补上
+          chmod +x dws/dws
+          echo "已 chmod +x dws/dws"
 
       - name: 内置 dws(darwin-arm64)版本
         run: |
@@ -53,6 +56,8 @@ jobs:
         id: bridge
         run: |
           # 用内置 dws 启动桥(resolveDws 优先 DWS_BIN)
+          # git 检出可能丢可执行位,启动前再补一次(幂等)
+          chmod +x dws/dws
           DWS_BIN="$PWD/dws/dws" node dws-bridge.js > bridge.log 2>&1 &
           BRIDGE_PID=$!
           sleep 6
