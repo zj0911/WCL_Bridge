@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BotPilot 本地桥 · 配置中心</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --line:#e6e8ef;
+    --brand:#1677ff; --brand-d:#0958d9; --ok:#389e0d; --warn:#d46b08; --bad:#cf1322;
+    --txt:#1f2329; --mut:#8a8f99;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--txt); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; padding:24px 14px 60px;}
+  .wrap{max-width:720px; margin:0 auto;}
+  /* 头部 */
+  header{text-align:center; margin-bottom:22px;}
+  header h1{font-size:24px; font-weight:700; color:var(--txt);}
+  header p{color:var(--mut); margin-top:6px; font-size:13px;}
+  .conn{display:inline-flex; align-items:center; gap:8px; margin-top:12px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 16px; font-size:13px;}
+  .dot{width:9px; height:9px; border-radius:50%; background:#bbb;}
+  .dot.up{background:var(--ok);} .dot.down{background:var(--bad);}
+  /* 卡片 */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.04);}
+  .card h2{font-size:16px; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:8px;}
+  .step{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:var(--brand); color:#fff; font-size:13px; flex:none;}
+  .sub{color:var(--mut); font-size:13px; margin-bottom:14px; line-height:1.6;}
+  /* 表单 */
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+  input[type=text]{flex:1; min-width:220px; padding:11px 14px; font-size:15px; border:1px solid var(--line); border-radius:8px; outline:none;}
+  input[type=text]:focus{border-color:var(--brand); box-shadow:0 0 0 2px rgba(22,119,255,.15);}
+  button{cursor:pointer; border:none; border-radius:8px; font-size:15px; padding:11px 20px; font-weight:600;}
+  .primary{background:var(--brand); color:#fff;} .primary:hover{background:var(--brand-d);}
+  .ghost{background:#fff; color:var(--txt); border:1px solid var(--line);} .ghost:hover{border-color:var(--brand); color:var(--brand);}
+  .danger{background:#fff; color:var(--bad); border:1px solid #ffa39e;} .danger:hover{border-color:var(--bad);}
+  button:disabled{opacity:.55; cursor:not-allowed;}
+  /* 状态 table */
+  table{width:100%; border-collapse:collapse; font-size:14px;}
+  td,th{padding:9px 6px; border-bottom:1px solid var(--line); text-align:left;}
+  th{color:var(--mut); font-weight:600;}
+  td.val{font-weight:600;}
+  /* 提示条 */
+  .msg{display:none; margin-top:12px; padding:11px 14px; border-radius:8px; font-size:13px; line-height:1.6;}
+  .msg.ok{background:#f6ffed; border:1px solid #b7eb8f; color:var(--ok);}
+  .msg.err{background:#fff2f0; border:1px solid #ffa39e; color:var(--bad);}
+  .msg.info{background:#e6f4ff; border:1px solid #91caff; color:var(--brand-d);}
+  .msg.on{display:block;}
+  .small{font-size:12px; color:var(--mut);}
+  .badge{display:inline-block; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600;}
+  .b-pending{background:#fff7e6; color:#d46b08;}
+  .b-failed{background:#fff2f0; color:#cf1322;}
+  .b-synced{background:#f6ffed; color:#389e0d;}
+  .steps li{margin:6px 0 6px 18px; color:var(--txt); font-size:13px; line-height:1.6;}
+  footer{color:var(--mut); font-size:12px; text-align:center; margin-top:8px; line-height:1.8;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🤖 BotPilot 本地桥 · 配置中心</h1>
+    <p>只需要做一件事：把「你的名字」填对，然后点一下预热。全程不用碰任何代码或文件。</p>
+    <span class="conn"><span class="dot" id="dot"></span><span id="connText">正在检查桥的连接…</span></span>
+  </header>
+
+  <!-- 第 1 步：填名字 -->
+  <div class="card">
+    <h2><span class="step">1</span> 填写你的名字</h2>
+    <p class="sub">
+      这个名字要和你所在的 <b>AI 表格「AM」列</b> 里的名字<b>一模一样</b>
+      （大小写、空格、连字符都要一致，比如 <code>Carmen Liang</code>）。
+      填好后，电脑才会只缓存属于你的会话数据，查起来就快。
+    </p>
+    <div class="row">
+      <input type="text" id="nameInput" placeholder="例如：Carmen Liang" autocomplete="off" spellcheck="false">
+      <button class="primary" id="saveBtn">保存我的名字</button>
+    </div>
+    <div class="msg info" id="saveMsg"></div>
+  </div>
+
+  <!-- 第 2 步：预热数据 -->
+  <div class="card">
+    <h2><span class="step">2</span> 预热数据（保存名字后点一次）</h2>
+    <p class="sub">
+      点下面的按钮，电脑会把属于你的数据<b>提前下载到本地</b>。
+      预热的动作可能花几十秒，期间请耐心等待，看到√成功即可。
+      以后每天凌晨 03:00 左右电脑会自动预热，不用再管。
+    </p>
+    <div class="row">
+      <button class="primary" id="warmBtn">立即预热数据</button>
+      <button class="ghost" id="refreshStatusBtn">只看当前状态</button>
+    </div>
+    <div class="msg ok" id="warmMsg"></div>
+  </div>
+
+  <!-- 当前状态 -->
+  <div class="card">
+    <h2>📊 当前数据状态</h2>
+    <table>
+      <tr><th>我的名字</th><td class="val" id="stName">—</td></tr>
+      <tr><th>已缓存的记录数</th><td class="val" id="stRows">—</td></tr>
+      <tr><th>数据日期</th><td class="val" id="stDate">—</td></tr>
+      <tr><th>最近更新时间</th><td class="val" id="stTime">—</td></tr>
+      <tr><th>缓存新鲜度</th><td id="stFresh">—</td></tr>
+    </table>
+  </div>
+
+  <!-- 写队列状态（兜底） -->
+  <div class="card">
+    <h2>✏️ 待写回记录（兜底）</h2>
+    <p class="sub">
+      你改过但还没真正写回表格的记录会先排在这里，电脑会定时自动写回。
+      如果发现一直没写回，可以点下面的按钮<b>手动处理一次</b>。
+    </p>
+    <div class="row">
+      <span class="badge b-pending" id="qPending">待写 0</span>
+      <span class="badge b-failed" id="qFailed">失败 0</span>
+      <span class="badge b-synced" id="qSynced">已写 0</span>
+      <span style="flex:1"></span>
+      <button class="danger" id="flushBtn">立即尝试写回</button>
+    </div>
+    <div class="msg info" id="flushMsg"></div>
+  </div>
+
+  <!-- 使用说明 -->
+  <div class="card">
+    <h2>❓ 说明与常见问题</h2>
+    <ul class="steps">
+      <li><b>保存名字后没反应？</b> 先填名字保存，再点「立即预热数据」。</li>
+      <li><b>提示桥未连接？</b> 双击本目录下的 <code>start-bridge.bat</code> 启动桥，再刷新本页。</li>
+      <li><b>缓存默认哪天更新？</b> 每天 03:00 左右自动预热（按名字错峰，不会 60 人同时挤）。</li>
+      <li><b>名字填错了？</b> 重新在第 1 步填对并保存，再预热一遍即可覆盖。</li>
+      <li><b>真正要改文件吗？</b> 不需要。本页填的就是唯一需要设置的参数。</li>
+    </ul>
+  </div>
+
+  <footer>
+    本页面仅在本机访问 · 地址 http://127.0.0.1:9080/ <br>
+    桥重启后请刷新本页。如遇问题，把页面状态截图发给维护方。
+  </footer>
+</div>
+
+<script>
+  // ------------------------------------------------------------
+  // 简单的本地请求封装（全部指向本机桥，跨域已放行）
+  // ------------------------------------------------------------
+  function api(url, opts){
+    opts = opts || {};
+    opts.headers = Object.assign({}, opts.headers || {});
+    if(opts.body !== undefined){ opts.headers['Content-Type'] = 'application/json'; }
+    return fetch(url, opts).then(function(r){ return r.json().catch(function(){ return null; }); });
+  }
+  function show(id, type, text){
+    var el = document.getElementById(id);
+    el.className = 'msg ' + type + ' on';
+    el.textContent = text;
+  }
+  function clearMsg(id){
+    var el = document.getElementById(id);
+    el.className = 'msg';
+  }
+
+  // ------------------------------------------------------------
+  // 连接健康检查（含 dws 版本）
+  // ------------------------------------------------------------
+  function health(){
+    return api('/health').then(function(j){
+      var ok = j && j.ok;
+      document.getElementById('dot').className = 'dot ' + (ok ? 'up' : 'down');
+      document.getElementById('connText').textContent = ok
+        ? '桥已连接 · dws ' + (j.dws || '') : '桥未连接，请启动 start-bridge.bat';
+      return ok;
+    }).catch(function(){ return false; });
+  }
+
+  // ------------------------------------------------------------
+  // 载入当前配置 + 数据状态 + 写队列状态
+  // ------------------------------------------------------------
+  function loadAll(){
+    // 当前名字 + 预热分钟
+    api('/personal/config').then(function(c){
+      document.getElementById('nameInput').value = (c && c.name) || '';
+      document.getElementById('stName').textContent = (c && c.name) || '—';
+    });
+    // 数据缓存状态
+    api('/personal/cache').then(function(j){
+      setCacheState(j);
+    });
+    // 写队列状态
+    api('/write/status').then(function(j){
+      var pending = 0, failed = 0, synced = 0;
+      if(j && Array.isArray(j.items)) {
+        j.items.forEach(function(x){
+          if(x.status === 'pending') pending++;
+          else if(x.status === 'failed') failed++;
+          else if(x.status === 'synced') synced++;
+        });
+      }
+      document.getElementById('qPending').textContent = '待写 ' + pending;
+      document.getElementById('qFailed').textContent = '失败 ' + failed;
+      document.getElementById('qSynced').textContent = '已写 ' + synced;
+    });
+  }
+
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+  }
+  function setCacheState(j){
+    var rows = (j && j.records && j.records.length) || (j && j.rows) || 0;
+    document.getElementById('stRows').textContent = rows ? rows + ' 条' : '0 条';
+    document.getElementById('stDate').textContent = (j && j.stamp) || '—';
+    var t = j && j.stampedAt ? new Date(j.stampedAt) : null;
+    document.getElementById('stTime').textContent = t ? pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds())
+      + ' ' + (t.getMonth()+1)+'月'+t.getDate()+'日' : '—';
+    var freshEl = document.getElementById('stFresh');
+    if(!j || j.records === undefined){ freshEl.innerHTML = '<span class="badge b-failed" style="background:#f0f0f0;color:#8a8f99">未预热</span>'; return; }
+    if(j.stamp === todayStr()){ freshEl.innerHTML = '<span class="badge b-synced">今天已更新 ✅</span>'; }
+    else { freshEl.innerHTML = '<span class="badge b-pending">数据可能偏旧，建议重新预热</span>'; }
+  }
+  function pad(n){ return (n<10?'0':'') + n; }
+
+  // ------------------------------------------------------------
+  // 保存名字
+  // ------------------------------------------------------------
+  document.getElementById('saveBtn').addEventListener('click', function(){
+    var name = document.getElementById('nameInput').value.trim();
+    if(!name){ show('saveMsg','err','请先输入你的名字。'); return; }
+    var btn = this; btn.disabled = true;
+    clearMsg('saveMsg');
+    api('/personal/config', { method:'POST', body: JSON.stringify({ name: name }) })
+      .then(function(j){
+        if(j && j.name){
+          show('saveMsg','ok','✅ 已保存名字「' + j.name + '」。现在请去第 2 步点「立即预热数据」。');
+          loadAll();
+        } else {
+          show('saveMsg','err','保存失败，请重试；或看下方是否提示桥未连接。');
+        }
+      })
+      .catch(function(){ show('saveMsg','err','保存失败：无法连接桥，请启动 start-bridge.bat。'); })
+      .finally(function(){ btn.disabled = false; });
+  });
+
+  // ------------------------------------------------------------
+  // 预热数据
+  // ------------------------------------------------------------
+  function doWarm(){ return api('/personal/refresh'); }
+  function flush(){ return api('/write/process', { method:'POST', body:'{}' }); }
+
+  document.getElementById('warmBtn').addEventListener('click', function(){
+    var btn = this; btn.disabled = true;
+    clearMsg('warmMsg');
+    show('warmMsg','info','正在预热…（可能要几十秒，请稍候）');
+    doWarm().then(function(j){
+      if(j && j.ok){
+        show('warmMsg','ok','✅ 预热完成！已下载 ' + (j.rows||0) + ' 条属于你的数据。');
+        loadAll();
+      } else {
+        show('warmMsg','err','预热未成功：' + ((j&&j.message) || '请先保存名字，或确认桥已连接。'));
+      }
+    }).catch(function(){ show('warmMsg','err','预热失败：无法连接桥，请启动 start-bridge.bat。'); })
+      .finally(function(){ btn.disabled = false; });
+  });
+
+  document.getElementById('refreshStatusBtn').addEventListener('click', function(){
+    loadAll();
+    show('warmMsg','info','已刷新状态。');
+  });
+
+  // ------------------------------------------------------------
+  // 手动处理写队列（兜底）
+  // ------------------------------------------------------------
+  document.getElementById('flushBtn').addEventListener('click', function(){
+    var btn = this; btn.disabled = true;
+    clearMsg('flushMsg');
+    flush().then(function(j){
+      if(j && j.ok){
+        show('flushMsg','ok','✅ 已尝试写回：本轮提交 ' + (j.written||0) + ' 条，成功 ' + (j.okCount||0) + ' 条' + ((j.failedMax>0)?'，失败 ' + j.failedMax + ' 条（稍后自动重试）。':'。'));
+      } else {
+        show('flushMsg','err','处理失败：' + ((j&&j.message) || '请确认桥已连接。'));
+      }
+      loadAll();
+    }).catch(function(){ show('flushMsg','err','处理失败：无法连接桥。'); })
+      .finally(function(){ btn.disabled = false; });
+  });
+
+  // 打开页面：先查健康，再载入状态
+  health().then(function(){ loadAll(); });
+</script>
+</body>
+</html>

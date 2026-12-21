@@ -1,0 +1,56 @@
+# WCL_Bridge Mac 自包含版(内置 dws)· 真机验证工作流
+# 在 GitHub 官方 macOS ARM64(Apple Silicon) runner 上验证:
+#   - 内置 darwin-arm64 dws 二进制能跑
+#   - 桥用内置 dws + runner 自带 node 能启动并在 9080 监听
+#
+# 用法:
+#   1. 推到 GitHub 仓库(无需含 107MB 的 node 二进制,GitHub 单文件上限 100MiB,
+#      runner 自带 node,macos-15 预装)。
+#   2. 仓库 Actions 页 → 左侧选中本工作流 → Run workflow。
+#   3. 绿=自包含 dws + 桥真机验证通过; 红=某一步失败(点开看哪步)。
+name: mac-selfcontained-validate
+
+on:
+  workflow_dispatch: {}          # 手动触发,不占自动配额
+
+jobs:
+  validate:
+    # 关键:macos-15 是官方 Apple Silicon(arm64) runner。
+    # 千万别用默认 macos-latest 或 macos-13(那俩是 Intel,跑不了 arm64 二进制)。
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Checkout 代码
+        uses: actions/checkout@v4
+
+      - name: 装 node(runner 自带,显式确认版本)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 确认架构是 arm64
+        run: uname -m
+
+      - name: 确认内置 dws 二进制存在
+        run: test -f dws/dws && echo "OK: dws/dws 存在" || { echo "FAIL: 缺少 dws/dws"; exit 1; }
+
+      - name: 内置 dws(darwin-arm64)版本
+        run: ./dws/dws --version || { echo "dws --version 非零,见下面日志"; exit 1; }
+
+      - name: 启动本地桥并验证 9080 监听
+        id: bridge
+        run: |
+          # 用内置 dws 启动桥(resolveDws 优先 DWS_BIN)
+          DWS_BIN="$PWD/dws/dws" node dws-bridge.js > bridge.log 2>&1 &
+          BRIDGE_PID=$!
+          sleep 6
+          echo "--- /health ---"
+          curl -s --max-time 5 http://127.0.0.1:9080/health && echo "" && echo "BRIDGE_UP=yes" || {
+            echo "BRIDGE_UP=no"; kill $BRIDGE_PID 2>/dev/null || true
+            echo "--- 日志尾 30 行 ---"; tail -30 bridge.log; exit 1
+          }
+          kill $BRIDGE_PID 2>/dev/null || true
+
+      - name: 打印桥启动日志
+        if: always()
+        run: tail -30 bridge.log || true
