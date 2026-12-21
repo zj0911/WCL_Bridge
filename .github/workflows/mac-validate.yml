@@ -4,7 +4,7 @@
 #   - 桥用内置 dws + runner 自带 node 能启动并在 9080 监听
 #
 # 用法:
-#   1. 推到 GitHub 仓库(无需含 107MB 的 node 二进制,GitHub 单文件上限 100MiB,
+#   1. 推送到 GitHub 仓库(无需含 107MB 的 node 二进制,GitHub 单文件上限 100MiB,
 #      runner 自带 node,macos-15 预装)。
 #   2. 仓库 Actions 页 → 左侧选中本工作流 → Run workflow。
 #   3. 绿=自包含 dws + 桥真机验证通过; 红=某一步失败(点开看哪步)。
@@ -32,10 +32,22 @@ jobs:
         run: uname -m
 
       - name: 确认内置 dws 二进制存在
-        run: test -f dws/dws && echo "OK: dws/dws 存在" || { echo "FAIL: 缺少 dws/dws"; exit 1; }
+        run: |
+          if [ -f dws/dws ]; then
+            echo "OK: dws/dws 存在"
+          else
+            echo "FAIL: 缺少 dws/dws"
+            exit 1
+          fi
 
       - name: 内置 dws(darwin-arm64)版本
-        run: ./dws/dws --version || { echo "dws --version 非零,见下面日志"; exit 1; }
+        run: |
+          if ./dws/dws --version; then
+            echo "dws --version 通过"
+          else
+            echo "dws --version 非零,见下方日志"
+            exit 1
+          fi
 
       - name: 启动本地桥并验证 9080 监听
         id: bridge
@@ -45,10 +57,16 @@ jobs:
           BRIDGE_PID=$!
           sleep 6
           echo "--- /health ---"
-          curl -s --max-time 5 http://127.0.0.1:9080/health && echo "" && echo "BRIDGE_UP=yes" || {
-            echo "BRIDGE_UP=no"; kill $BRIDGE_PID 2>/dev/null || true
-            echo "--- 日志尾 30 行 ---"; tail -30 bridge.log; exit 1
-          }
+          if curl -s --max-time 5 http://127.0.0.1:9080/health; then
+            echo ""
+            echo "BRIDGE_UP=yes"
+          else
+            echo "BRIDGE_UP=no"
+            kill $BRIDGE_PID 2>/dev/null || true
+            echo "--- 日志尾 30 行 ---"
+            tail -30 bridge.log || true
+            exit 1
+          fi
           kill $BRIDGE_PID 2>/dev/null || true
 
       - name: 打印桥启动日志
